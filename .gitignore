@@ -1,0 +1,7 @@
+dev/
+*.patch
+tools/
+orig/
+*.o
+*.sw?
+*.so
