@@ -38,7 +38,7 @@ unsigned int enqueue_node(tree t, bool is_root) {
 		qd_node = (struct ast_queue_item *)spt_node->value;
 
 		if(TREE_CODE(t) != qd_node->code) {
-			fprintf(stderr, "enqueue_node() - Queued node [%d] as %s, now %s\n", 
+			fprintf(stderr, "enqueue_node() - Queued node [%u] as %s, now %s\n", 
 					qd_node->idx,
 					get_tree_code_name(qd_node->code),
 					get_tree_code_name(TREE_CODE(t)));
@@ -1143,32 +1143,75 @@ const char *	location_to_str(struct location *loc) {
 	return result ? result : empty; 
 }
 
-#define IS_CONSTANT(T) (TREE_CODE(T) == INTEGER_CST || TREE_CODE(T) == STRING_CST || TREE_CODE(T) == REAL_CST)
+////////////////////
+static bool printable_cstr(struct cstr_obj s) {
 
+        if(!s.len) 
+                return false;
+
+        size_t len = s.len - 1;
+
+        if(len > 64 || s.cptr[len] != '\0')
+                return false;
+
+        for(size_t i=0; i < len; i++) {
+                unsigned char c = s.cptr[i];
+
+                if(c < 0x20 || c > 0x7e)
+                        return false;
+        }
+
+        return true;
+}
+
+////////////////////
+void print_numeric_const(tree t) {
+
+	char vbuff[32];
+
+	fprintf(DumpStream, "(");
+
+	enum tree_code tc = TREE_CODE(t);			
+
+	if(tc == INTEGER_CST) {
+		print_dec(m_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
+	}
+	else if(tc == REAL_CST) {
+		real_to_decimal(vbuff, m_tree_real_cst_ptr(t), sizeof(vbuff), 0, 1);
+		fprintf(DumpStream, "%s", vbuff);
+	}
+
+	fprintf(DumpStream, ")");
+
+        return;
+}
+
+#define IS_CONSTANT(T) (TREE_CODE(T) == INTEGER_CST || TREE_CODE(T) == STRING_CST || TREE_CODE(T) == REAL_CST)
 ////////////////////
 void tree_handler(tree t, unsigned int n_idx) {
 
 	enum tree_code tc;
 
 	if(t == NULL) {
-		fprintf(stderr, "tree_handler() - NULL tree\n");
+		fprintf(stderr, "leaflitter: tree_handler() - NULL tree\n");
 		return;
 	}
 
 	if((tc = TREE_CODE(t)) >= MAX_TREE_CODES) {
-		fprintf(stderr, "tree_handler() - Bad tree code: %d\n",tc);
+		fprintf(stderr, "leaflitter: tree_handler() - Bad tree code: %d\n",tc);
 		return;
 	}
 
-	
 	if(FieldTable[tc].code != tc) {
-		fprintf(stderr, "tree_handler() - FieldTable row %d holds %s, expected %s\n", tc,
+		fprintf(stderr, "leaflitter: tree_handler() - FieldTable row %d holds %s, expected %s\n", tc,
 				get_tree_code_name(FieldTable[tc].code), get_tree_code_name(tc));
 		return;
 	}
 
-	// if(opts.print_address)
-	fprintf(stderr,"[%d] %p \t%-20s",n_idx,t, get_tree_code_name(tc));
+	if(DumpOpts & OPT_show_address)
+		fprintf(DumpStream, "[%u] %p \t%-20s",n_idx,t, get_tree_code_name(tc));
+	else 
+		fprintf(DumpStream, "[%u] %-20s",n_idx, get_tree_code_name(tc));
 
 	tree	next;
 	char    vbuff[32];
@@ -1178,37 +1221,38 @@ void tree_handler(tree t, unsigned int n_idx) {
 
 	// Scan through the field definitions and print ones which have static values
 	for(int i=0; i < 12 && FH->type != FT_invalid; FH++, i++) {
-		switch(FH->type) {
 
+		switch(FH->type) {
 			case FT_bool:
-				fprintf(stderr,"%s: %c\t",FH->label, FH->m_get_bool(t) ? 'T' : 'F');
+				fprintf(DumpStream, "%s: %c\t",FH->label, FH->m_get_bool(t) ? 'T' : 'F');
 				break;
 
 			case FT_int:
-				fprintf(stderr,"%s: %d\t",FH->label, FH->m_get_int(t));
+				fprintf(DumpStream, "%s: %d\t",FH->label, FH->m_get_int(t));
 				break;
 
 			case FT_wideint:
-				fprintf(stderr,"%s: ",FH->label);
-				print_dec(FH->m_get_wideint(t), stderr, TYPE_SIGN(TREE_TYPE(t)));
-				fprintf(stderr,"\t");
+				fprintf(DumpStream, "%s: ",FH->label);
+				print_dec(FH->m_get_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
+				fprintf(DumpStream, "\t");
 				break;
 
 			case FT_cptr:
-				fprintf(stderr,"%s: \"%s\"\t", FH->label, FH->m_get_char_ptr(t));
+				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, FH->m_get_char_ptr(t));
 				break;
 
 			case FT_cstr:
-				fprintf(stderr,"%s: \"%s\"\t", FH->label, get_cstr_bytes(FH->m_get_cstr(t))); 
+				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, get_cstr_bytes(FH->m_get_cstr(t))); 
 				break;
 
 			case FT_rptr:
 				real_to_decimal(vbuff, FH->m_get_real_ptr(t), sizeof(vbuff), 0, 1);
-				fprintf(stderr,"%s: %s\t", FH->label, vbuff);
+				fprintf(DumpStream, "%s: %s\t", FH->label, vbuff);
 				break;
 
 			case FT_sloc:
-				fprintf(stderr,"%s: %s\t",FH->label,location_to_str(FH->m_get_location(t)));
+				if(!(DumpOpts & OPT_no_locations))
+					fprintf(DumpStream, "%s: %s\t",FH->label,location_to_str(FH->m_get_location(t)));
 				break;
 
 			case FT_tree:
@@ -1227,9 +1271,31 @@ void tree_handler(tree t, unsigned int n_idx) {
 
 		// A single tree reference
 		if(FH->type == FT_tree) {
+			// Should we skip the function body?
+			if((DumpOpts & OPT_no_func_bodies) && FH->m_get_tree == m_decl_saved_tree)
+				continue;
+			
 			if(next = FH->m_get_tree(t)) {
-				// Enqueue tree reference and print
-				fprintf(stderr,"%s: [%d]\t",FH->label, enqueue_node(next,false));
+				fprintf(DumpStream, "%s: [%u]",FH->label, enqueue_node(next,false));
+				
+				// Resolve identifiers and names?
+				if((DumpOpts & OPT_resolve_names) && (TREE_CODE(next) == IDENTIFIER_NODE)) {
+					fprintf(DumpStream, "(%s)", IDENTIFIER_POINTER(next));
+				} // Resolve types?	
+				else if((DumpOpts & OPT_resolve_types) && TYPE_P(next)){
+					if(tree id = TYPE_IDENTIFIER(next)) 
+						fprintf(DumpStream, "(%s)", IDENTIFIER_POINTER(id));
+				} // Resolve constants?
+				else if((DumpOpts & OPT_resolve_consts) && IS_CONSTANT(next)) {
+					if((TREE_CODE(next) == STRING_CST)) {
+						if(printable_cstr(m_get_cstr(next)))
+							fprintf(DumpStream,"(\"%s\")", TREE_STRING_POINTER(next));
+					}
+					else {
+						print_numeric_const(next);				}
+					}
+
+				fputc('\t',DumpStream);
 			}
 		} // A list of tree references
 		else if(FH->type == FT_list) {
@@ -1243,18 +1309,18 @@ void tree_handler(tree t, unsigned int n_idx) {
 					struct ctor_element *cte = (struct ctor_element *)(*list)[n];
 
 					if(cte->t_idx) {
-						fprintf(stderr,"[%d]: [%d]\t", enqueue_node(cte->t_idx,false), 
+						fprintf(DumpStream, "[%u]: [%u]\t", enqueue_node(cte->t_idx,false), 
 									       enqueue_node(cte->t_val,false));
 					}
 					else {
-						fprintf(stderr,"[-]: [%d]\t", enqueue_node(cte->t_val,false));
+						fprintf(DumpStream, "[-]: [%u]\t", enqueue_node(cte->t_val,false));
 					}
 					delete(cte);
 				}
 			}
 			else { // Enqueue nodes in the list, print reference indices
 				for(int n=0; n < list->length(); n++) 
-					fprintf(stderr," [%d]:(%s)", enqueue_node((tree)(*list)[n],false),
+					fprintf(DumpStream, " [%u]:(%s)", enqueue_node((tree)(*list)[n],false),
 						   get_tree_code_name(TREE_CODE((tree)(*list)[n])));
 			}
 			list->release();
@@ -1262,7 +1328,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 		}
 	}
 
-	fprintf(stderr,"\n");
+	fprintf(DumpStream, "\n");
 
 	return;
 }

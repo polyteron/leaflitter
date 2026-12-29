@@ -21,6 +21,9 @@ int plugin_is_GPL_compatible;
 #define PLUGIN_VERSION_TEXT "0.50"
 //////
 
+const char * plugin_version_text = PLUGIN_VERSION_TEXT; 
+
+////////////////////
 struct plugin_info	plugin_details = {
 	.version = PLUGIN_VERSION_TEXT,
 	.help = "\n"
@@ -121,17 +124,20 @@ static const char *opt_output_file   = NULL;
 static const struct options_entry options_table[] = {
 	{ "output",	    OPT_TYPE_value, OPT_output,		 {.opt_value = &opt_output_file}   }, 
 	{ "function",	    OPT_TYPE_value, OPT_function,	 {.opt_value = &opt_dump_function} }, 
-        { "no-func-bodies", OPT_TYPE_bool,  OPT_no_func_bodies,  NULL                 },
-        { "no-locations",   OPT_TYPE_bool,  OPT_no_locations,    NULL                 },
-	{ "address",        OPT_TYPE_bool,  OPT_show_address,    NULL                 },
-        { "trace",          OPT_TYPE_bool,  OPT_trace_callbacks, NULL                 },
+	{ "events-only",    OPT_TYPE_bool,  OPT_events_only,	 NULL },
+        { "no-func-bodies", OPT_TYPE_bool,  OPT_no_func_bodies,  NULL },
+        { "no-locations",   OPT_TYPE_bool,  OPT_no_locations,    NULL },
+	{ "address",        OPT_TYPE_bool,  OPT_show_address,    NULL },
+        { "trace",          OPT_TYPE_bool,  OPT_trace_callbacks, NULL },
         { "dump",           OPT_TYPE_list,  OPT_none,            dump_optarg_table    },
         { "resolve",        OPT_TYPE_list,  OPT_none,            resolve_optarg_table },
         { "mark",           OPT_TYPE_list,  OPT_none,            mark_optarg_table    },
-	{ "help",	    OPT_TYPE_bool,  OPT_show_help,	 NULL		      },
-        { NULL,             OPT_TYPE_none,  OPT_none,            NULL                 }
+	{ "help",	    OPT_TYPE_bool,  OPT_show_help,	 NULL },
+        { NULL,             OPT_TYPE_none,  OPT_none,            NULL }
 };
 
+//////////
+FILE   *DumpStream = stderr;
 
 ////////////////////
 int  parse_option_list(const char *label, const char *value, const struct optarg_entry *opt_table) {
@@ -246,7 +252,8 @@ int plugin_parse_args(struct plugin_name_args *plugin_info) {
 	return option_flags;
 }
 
-const char * plugin_version_text = PLUGIN_VERSION_TEXT; 
+//////////////////////////////////////////////////////////////////////////
+// Plugin callbacks
 
 //////////////////////////////////////
 // These two structs copied from events.h and common.h
@@ -259,8 +266,6 @@ struct exloc_range {
         location_t        l_start,l_end;
 };
 
-//////////////////////////////////////////////////////////////////////////
-// Plugin callbacks
 
 ////////////////////
 void dumptree_brief(char *text, tree t, struct exloc_range *rng) {
@@ -340,15 +345,18 @@ static void dumptree_brief_callback(void *gcc_data, void *user_data) {
 	}
 }
 
-
+////////////////////
 static void mark_include_file(void*,void*);
 
 static unsigned int cb_count;
 ////////////////////
 static void dumptree_callback(void *gcc_data, void *user_data) {
 
-	if(dumper_opts & OPT_trace_callbacks) 
-		fprintf(stderr,"< %s%d >\n",(char *)user_data, ++cb_count);
+	if(DumpOpts & OPT_trace_callbacks) 
+		fprintf(DumpStream, "< %s%d >\n",(char *)user_data, ++cb_count);
+
+	if(DumpOpts & OPT_events_only) 
+		return;
 
 	tree t = (tree)gcc_data;
 
@@ -360,49 +368,47 @@ static void dumptree_callback(void *gcc_data, void *user_data) {
 	if(*(char *)user_data == 'D' && TREE_CODE(t) == FIELD_DECL) 
 		return;
 
-	if(dumper_opts & OPT_mark_include) {
-	        const char *file = DECL_P(t) ? DECL_SOURCE_FILE(t) : LOCATION_FILE(input_location);
-   		mark_include_file((void *)file, NULL);
-	}
-
 	generic_dumper(t);
 }
-
-////////////////////////////////
-// Plugin callbacks 
+////////////////////
 void type_get_loc_callback(void *, void *); 
+
+//////////
 struct st_event_log type_event = {0, 'T'}; 
 
-const char *LastInclude;
-
+////////////////////
 // Whenever an include directorive is processed
 static void mark_include_file(void *gcc_data, void *user_data) {
-	fprintf(stderr, "<FILE %s>\n", (const char *)gcc_data); 
+	fprintf(DumpStream, "<FILE %s>\n", (const char *)gcc_data); 
 }
-
 
 static bool tu_open = false;
-// Translation unit
+
+////////////////////
 static void mark_translation_unit_enter(void *, void *) {
 	tu_open = true;
-        fprintf(stderr, "<BEGIN UNIT %s>\n", main_input_filename);
+        fprintf(DumpStream, "<BEGIN UNIT %s>\n", main_input_filename);
 }
+////////////////////
 static void mark_translation_unit_complete(void *, void *) {
 	if(tu_open) {
-		fprintf(stderr, "<END UNIT %s>\n", main_input_filename);
+		fprintf(DumpStream, "<END UNIT %s>\n", main_input_filename);
 		tu_open = false;
 	}
 }
-// Function areas
+
+////////////////////
 static void mark_function_start(void *gcc_data, void *) {
 	tree name = DECL_NAME((tree)gcc_data);
-        fprintf(stderr, "<BEGIN FUNCTION %s>\n", name ? IDENTIFIER_POINTER(name) : "(anonymous)");
+        fprintf(DumpStream, "<BEGIN FUNCTION %s>\n", name ? IDENTIFIER_POINTER(name) : "(anonymous)");
 }
+////////////////////
 static void mark_function_end(void *gcc_data, void *) {
         tree name = DECL_NAME((tree)gcc_data);
-        fprintf(stderr, "<END FUNCTION %s>\n", name ? IDENTIFIER_POINTER(name) : "(anonymous)");
+        fprintf(DumpStream, "<END FUNCTION %s>\n", name ? IDENTIFIER_POINTER(name) : "(anonymous)");
 }
 
+////////////////////
 // End of plugin
 static void plugin_finish_cleanup(void *gcc_data, void *user_data) { 
 
@@ -418,12 +424,15 @@ static void plugin_finish_cleanup(void *gcc_data, void *user_data) {
 	delete[] dstr_heap;
 	dstr_heap = NULL;
 
+	if(DumpStream != stderr)
+	        fclose(DumpStream);
+
 	return;
 }
 
 ////////////////////////////////
 // Plugin init & setup ... 
-int  dumper_opts;
+int	DumpOpts; 
 
 ////////////////////
 int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version *version) {
@@ -434,6 +443,7 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 	}
 
 	int result = plugin_parse_args(plugin_info);
+
 	if(result < 0) {
 		fprintf(stderr, "%s: aborting on bad options\n", plugin_info->base_name);
 		return 1;
@@ -443,8 +453,16 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 		return 0;
 	}
 	else {
-		dumper_opts = result;
+		DumpOpts = result;
+		if(DumpOpts & OPT_output) {
+			if((DumpStream = fopen(opt_output_file, "w")) == NULL) {
+				fprintf(stderr,"%s: failed to open output file '%s':%m\n",
+							plugin_info->base_name, opt_output_file);
+				return 1;
+			}
+		}
 	}
+
 
 	// finish_Type, finishDecl, pre-Genericize
 	const char *event_code[3] = {"T", "D", "G"}; 
@@ -452,32 +470,31 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 	register_callback(plugin_info->base_name, PLUGIN_GGC_MARKING, &prune_tree_queue, NULL);
 
 	// Dump callbacks
-	if(dumper_opts & OPT_dump_types) 
+	if(DumpOpts & OPT_dump_types) 
 		register_callback(plugin_info->base_name, PLUGIN_FINISH_TYPE,	 &dumptree_callback, (void*)event_code[0]); 
 
-	if(dumper_opts & OPT_dump_decls) 
+	if(DumpOpts & OPT_dump_decls) 
 		register_callback(plugin_info->base_name, PLUGIN_FINISH_DECL,	 &dumptree_callback, (void*)event_code[1]); 
 
-	if(dumper_opts & OPT_dump_funcs) 
+	if(DumpOpts & OPT_dump_funcs) 
 		register_callback(plugin_info->base_name, PLUGIN_PRE_GENERICIZE, &dumptree_callback, (void*)event_code[2]); 
 
 	// Region marking
-	if(dumper_opts & OPT_mark_include) 
+	if(DumpOpts & OPT_mark_include) 
 		register_callback(plugin_info->base_name, PLUGIN_INCLUDE_FILE, &mark_include_file,0);
 
-	if(dumper_opts & OPT_mark_tu) {
+	if(DumpOpts & OPT_mark_tu) {
 		register_callback(plugin_info->base_name, PLUGIN_START_UNIT,   &mark_translation_unit_enter,0);
 		register_callback(plugin_info->base_name, PLUGIN_FINISH_UNIT,  &mark_translation_unit_complete,0);
 	}
 
-	if(dumper_opts & OPT_mark_func) {
+	if(DumpOpts & OPT_mark_func) {
 		register_callback(plugin_info->base_name, PLUGIN_START_PARSE_FUNCTION,   &mark_function_start,0);
 		register_callback(plugin_info->base_name, PLUGIN_FINISH_PARSE_FUNCTION,  &mark_function_end,  0);
 	}
 
 	// register cleanup function
 	register_callback(plugin_info->base_name, PLUGIN_FINISH, &plugin_finish_cleanup, NULL);
-
 
 	return 0;
 }

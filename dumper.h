@@ -42,7 +42,7 @@ enum ast_dump_opts {
 	OPT_no_locations	= 1 << 10,
 	OPT_show_address	= 1 << 11,
 	OPT_trace_callbacks	= 1 << 12,
-	OPT_events_only		= 1 << 13,
+	OPT_events_only		= (1 << 13) | OPT_trace_callbacks,
 	OPT_function		= 1 << 14,
 	OPT_output		= 1 << 15,
 	OPT_show_help		= 1 << 30
@@ -85,7 +85,8 @@ static const char char_escapes[][3] = {
 };
 
 extern char *dstr_heap;
-extern int dumper_opts;
+extern int   DumpOpts; 
+extern FILE *DumpStream;
 
 //////////////////////////////
 unsigned int enqueue_node(tree, bool);
