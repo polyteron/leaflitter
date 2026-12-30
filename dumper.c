@@ -496,23 +496,6 @@ struct generic_field_table {
 				     FH_TREE(A,		&m_tree_operand_0),	  \
 				     FH_TREE(B,		&m_tree_operand_1),  	  \
 				     FH_TREE(C,		&m_tree_operand_2)	  \
-/*
-// These aren't used currently...
-#define QUATERNARY_EXPR_FIELDS(A,B,C,D)  { "type",  FT_tree, &m_tree_type},	\
-				         { "loc",   FT_sloc, &m_decl_source_location}, \
-					 { A,       FT_tree, &m_tree_operand_0},\
-					 { B,       FT_tree, &m_tree_operand_1},\
-					 { C,       FT_tree, &m_tree_operand_2},\
-					 { D,       FT_tree, &m_tree_operand_3}	\
-
-#define QUINARY_EXPR_FIELDS(A,B,C,D,E)   { "type",  FT_tree, &m_tree_type},	\
-				         { "loc",   FT_sloc, &m_decl_source_location}, \
-					 { A,       FT_tree, &m_tree_operand_0},\
-					 { B,       FT_tree, &m_tree_operand_1},\
-					 { C,       FT_tree, &m_tree_operand_2},\
-					 { D,       FT_tree, &m_tree_operand_3},\
-					 { E,       FT_tree, &m_tree_operand_4}	\
-*/
 ////////////////////////////////////////////////////////////////////////////////
 /// FIELD TABLE DEFINITION
 

@@ -18,7 +18,7 @@ INCLUDES=$(INC_GCC_PLUGIN) -I.
 
 LIB_DL=-ldl
 
-PLUGIN_VERSION=0.50
+PLUGIN_VERSION=0.90
 
 #####################
 OBJS=dump_plugin.o \

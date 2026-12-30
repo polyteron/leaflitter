@@ -18,7 +18,7 @@
 int plugin_is_GPL_compatible;
 
 #define PLUGIN_NAME "leaflitter"
-#define PLUGIN_VERSION_TEXT "0.50"
+#define PLUGIN_VERSION_TEXT "0.90"
 //////
 
 const char * plugin_version_text = PLUGIN_VERSION_TEXT; 
@@ -255,96 +255,6 @@ int plugin_parse_args(struct plugin_name_args *plugin_info) {
 //////////////////////////////////////////////////////////////////////////
 // Plugin callbacks
 
-//////////////////////////////////////
-// These two structs copied from events.h and common.h
-struct st_event_log {
-        unsigned long   n       : 56,
-                        e_code  : 8;
-};
-struct exloc_range {
-        expanded_location start, end;
-        location_t        l_start,l_end;
-};
-
-
-////////////////////
-void dumptree_brief(char *text, tree t, struct exloc_range *rng) {
-
-	char l_str[512];
-	const char *tc_name, *name;
-	expanded_location xloc;
-
-	tc_name = get_tree_code_name(TREE_CODE(t));
-
-	l_str[0] = '\0';
-
-	// declaration
-	if(DECL_P(t)) {
-		xloc = expand_location(DECL_SOURCE_LOCATION(t));
-		if(xloc.file) {
-			snprintf(l_str,512, "%s - %d:%d", xloc.file, xloc.line, xloc.column);
-		}
-
-		if(DECL_NAME(t)) {
-			if(TREE_CODE(DECL_NAME(t)) == IDENTIFIER_NODE) {
-				name = IDENTIFIER_POINTER(DECL_NAME(t));
-			}
-		}
-		else {
-			name = "(anonymous)";
-		}
-	}
-	// type
-	else {
-
-		if(TYPE_NAME(t)) {
-			if(TREE_CODE(TYPE_NAME(t)) == IDENTIFIER_NODE) {
-				name = IDENTIFIER_POINTER(TYPE_NAME(t));
-			}
-		}
-		else {
-			name = "(anonymous)";
-		}
-
-		if(rng) {
-			snprintf(l_str,512, "%s - %d:%d -> %d:%d", rng->start.file, rng->start.line, rng->start.column,
-								 rng->end.line, rng->end.column);
-		}
-	}
-
-
-	return;
-}
-
-location_t *tloc;
-struct exloc_range loc;
-
-const char *p_event_str[] = {"PRE_GENERICIZE","FINISH_DECL","FINISH_TYPE"};
-
-////////////////////
-static void dumptree_brief_callback(void *gcc_data, void *user_data) {
-
-	register long rsp asm ("rsp");
-	register long r14 asm ("r14");
-
-	if(user_data == p_event_str[2]) {
-		// Parse start can be found at this location (gcc 11.2, gentoo build)
-		tloc = (location_t *) ((TREE_CODE((tree)gcc_data) == ENUMERAL_TYPE) ? rsp + 0x23 * 4 : rsp + 0x28 * 4);
-		loc.l_start = *tloc;
-		loc.start = expand_location(*tloc);
-		
-		// Parse range end found here
-		tloc = (location_t *)(r14 + 12);
-		loc.l_end = *tloc;
-		loc.end = expand_location(*tloc);
-
-		dumptree_brief((char *)user_data, (tree)gcc_data, &loc);
-	}
-	else {
-		dumptree_brief((char *)user_data, (tree)gcc_data, NULL);
-	}
-}
-
 ////////////////////
 bool wanted_function(tree t) {
 	bool result = false;
@@ -385,11 +295,6 @@ static void dumptree_callback(void *gcc_data, void *user_data) {
 
 	generic_dumper(t);
 }
-////////////////////
-void type_get_loc_callback(void *, void *); 
-
-//////////
-struct st_event_log type_event = {0, 'T'}; 
 
 ////////////////////
 // Whenever an include directorive is processed
