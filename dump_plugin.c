@@ -266,13 +266,36 @@ bool wanted_function(tree t) {
 }
 
 //////////
-static unsigned int cb_count;
+struct ll_event_entry EventTable[] = {
+	{ EVENT_NONE,			"(none)"		},
+	{ EVENT_FINISH_TYPE,		"FINISH_TYPE"		},
+	{ EVENT_FINISH_DECL,		"FINISH_DECL"		},
+	{ EVENT_START_PARSE_FUNCTION,	"START_PARSE_FUNCTION"	},
+	{ EVENT_END_PARSE_FUNCTION,	"END_PARSE_FUNCTION"	},
+	{ EVENT_INCLUDE_FILE,		"INCLUDE_FILE" 		},
+	{ EVENT_GGC_MARKING,		"GGC_MARKING"		},
+	{ EVENT_START_UNIT,		"START_UNIT"		},
+	{ EVENT_FINISH_UNIT,		"FINISH_UNIT"		},
+	{ EVENT_PRE_GENERICIZE,		"PRE_GENERICIZE"	},
+	{ EVENT_PLUGIN_FINISH,		"PLUGIN_FINISH"		}
+};
+
+// For passing the pointer to the event entry to the callback register
+#define LL_EVENT(CODE)  &EventTable[CODE]
+
+unsigned int CBcount;
+//////////
 
 ////////////////////
 static void dumptree_callback(void *gcc_data, void *user_data) {
 
+	if(!user_data)
+	        fatal_error(UNKNOWN_LOCATION, "leaflitter: %s registered without user_data", __func__);
+	
+	struct ll_event_entry *ll_event = (struct ll_event_entry *)user_data;
+
 	if(DumpOpts & OPT_trace_callbacks) 
-		fprintf(DumpStream, "< %s%d >\n",(char *)user_data, ++cb_count);
+		print_callback_trace((tree)gcc_data, ll_event);
 
 	if(DumpOpts & OPT_events_only) 
 		return;
@@ -284,10 +307,10 @@ static void dumptree_callback(void *gcc_data, void *user_data) {
 
 	// Do not process field declarations from PLUGIN_FINISH_DECL
 	// as they are incomplete
-	if(*(char *)user_data == 'D' && TREE_CODE(t) == FIELD_DECL) 
+	if(ll_event->code == EVENT_FINISH_DECL && TREE_CODE(t) == FIELD_DECL) 
 		return;
 
-	if(*(const char *)user_data == 'G') {
+	if(ll_event->code == EVENT_PRE_GENERICIZE) {
 		// Skip unwanted functions if we are filtering
 		if((DumpOpts & OPT_function) && !wanted_function(t)) 
 			return;
@@ -332,6 +355,9 @@ static void mark_function_end(void *gcc_data, void *) {
 // End of plugin
 static void plugin_finish_cleanup(void *gcc_data, void *user_data) { 
 
+	if(DumpOpts & OPT_trace_callbacks) 
+		print_callback_trace(NULL_TREE, (struct ll_event_entry *)user_data);
+
 	mark_translation_unit_complete(NULL,NULL);
 
 	TreeQueue.n_fifo.release();
@@ -341,8 +367,8 @@ static void plugin_finish_cleanup(void *gcc_data, void *user_data) {
 		TreeQueue.sptree = NULL;
 	}
 
-	delete[] dstr_heap;
-	dstr_heap = NULL;
+	delete[] DstrHeap;
+	DstrHeap = NULL;
 
 	if(DumpStream != stderr)
 	        fclose(DumpStream);
@@ -370,7 +396,7 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 		fprintf(stderr, "%s: aborting on bad options\n", plugin_info->base_name);
 		return 1;
 	}
-	else if(result & OPT_show_help) {
+	else if(result & OPT_show_help) { 
 		fputs(plugin_details.help, stderr);
 		return 0;
 	}
@@ -385,25 +411,22 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 		}
 	}
 
-
-	// finish_type, finish_decl, pre-genericize
-	const char *event_code[3] = {"T", "D", "G"}; 
-
-	register_callback(plugin_info->base_name, PLUGIN_GGC_MARKING, &prune_tree_queue, NULL);
+	// This callback is defined in leaflitter's dumper.c, as it managed the splay tree
+	register_callback(plugin_info->base_name, PLUGIN_GGC_MARKING, &prune_tree_queue, LL_EVENT(EVENT_GGC_MARKING));
 
 	// Dump callbacks
 	if(DumpOpts & OPT_dump_types) 
-		register_callback(plugin_info->base_name, PLUGIN_FINISH_TYPE,	 &dumptree_callback, (void*)event_code[0]); 
+		register_callback(plugin_info->base_name, PLUGIN_FINISH_TYPE,	 &dumptree_callback, LL_EVENT(EVENT_FINISH_TYPE)); 
 
 	if(DumpOpts & OPT_dump_decls) 
-		register_callback(plugin_info->base_name, PLUGIN_FINISH_DECL,	 &dumptree_callback, (void*)event_code[1]); 
+		register_callback(plugin_info->base_name, PLUGIN_FINISH_DECL,	 &dumptree_callback, LL_EVENT(EVENT_FINISH_DECL));
 
 	if(DumpOpts & OPT_dump_funcs) 
-		register_callback(plugin_info->base_name, PLUGIN_PRE_GENERICIZE, &dumptree_callback, (void*)event_code[2]); 
+		register_callback(plugin_info->base_name, PLUGIN_PRE_GENERICIZE, &dumptree_callback, LL_EVENT(EVENT_PRE_GENERICIZE)); 
 
 	// Region marking
 	if(DumpOpts & OPT_mark_include) 
-		register_callback(plugin_info->base_name, PLUGIN_INCLUDE_FILE, &mark_include_file,0);
+		register_callback(plugin_info->base_name, PLUGIN_INCLUDE_FILE, &mark_include_file, 0);
 
 	if(DumpOpts & OPT_mark_tu) {
 		register_callback(plugin_info->base_name, PLUGIN_START_UNIT,   &mark_translation_unit_enter,0);
@@ -416,7 +439,7 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 	}
 
 	// register cleanup function
-	register_callback(plugin_info->base_name, PLUGIN_FINISH, &plugin_finish_cleanup, NULL);
+	register_callback(plugin_info->base_name, PLUGIN_FINISH, &plugin_finish_cleanup, LL_EVENT(EVENT_PLUGIN_FINISH));
 
 	return 0;
 }

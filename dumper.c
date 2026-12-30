@@ -92,6 +92,43 @@ struct ast_queue_item * dequeue_node(struct ast_node_queue *node_q) {
 	return qd_node;
 };
 
+////////////////////
+static void free_spt_val(splay_tree_value value) {
+	delete (struct ast_queue_item *)value;
+}
+
+////////////////////
+static int collect_unmarked(splay_tree_node node, void *data) {
+
+	auto *keys = static_cast<vec<splay_tree_key> *>(data);
+
+	if (!ggc_marked_p((tree)node->key))
+		keys->safe_push(node->key);
+
+	return 0;
+}
+
+////////////////////
+void prune_tree_queue(void *, void *user_data) {
+
+        if(DumpOpts & OPT_trace_callbacks)
+                print_callback_trace(NULL_TREE, (struct ll_event_entry *)user_data);
+
+	if (!TreeQueue.sptree)
+		return;
+
+	// The C front end can collect between external declarations. Each dump
+	// must drain its FIFO synchronously before control returns to GCC.
+	gcc_assert(TreeQueue.n_fifo.is_empty());
+	vec<splay_tree_key> keys = vNULL;
+	splay_tree_foreach(TreeQueue.sptree, collect_unmarked, &keys);
+
+	for (splay_tree_key key : keys)
+		splay_tree_remove(TreeQueue.sptree, key);
+
+	keys.release();
+}
+
 /////////
 struct cstr_obj {
 	size_t len;
@@ -238,12 +275,6 @@ tree	cm_decl_assembler_name(tree t) {
 	}
 }
 	
-/////////
-struct location {
-	const char *file;
-	unsigned int line,col;
-};
-
 ////////////////////
 struct location * get_source_location(tree t) {
 	struct location *src = new(struct location);
@@ -257,19 +288,25 @@ struct location * get_source_location(tree t) {
 		src->line = EXPR_LINENO(t);
 		src->col  = 0;
 	}
-	else if(DECL_P(t)) {
-		expanded_location xloc = expand_location(DECL_SOURCE_LOCATION(t));
-		if(xloc.file) {
-			src->file = xloc.file;
-			src->line = xloc.line;
-			src->col  = xloc.column;
+	else {
+		// Elaborated types need artificial declaration stubs
+		if(RECORD_OR_UNION_TYPE_P(t) || TREE_CODE(t) == ENUMERAL_TYPE)
+		 	t = TYPE_STUB_DECL(t);
+	
+		if(t && DECL_P(t)) {
+			expanded_location xloc = expand_location(DECL_SOURCE_LOCATION(t));
+			if(xloc.file) {
+				src->file = xloc.file;
+				src->line = xloc.line;
+				src->col  = xloc.column;
+			}
 		}
-	}
+	} 
 
 	return src;
 }
 
-char *dstr_heap = NULL;
+char *DstrHeap = NULL;
 static char dstr_buffer[1024];
 
 ////////////////////
@@ -278,24 +315,24 @@ const char * get_cstr_bytes(struct cstr_obj cstr) {
 	char *dstr;
 
         if(cstr.len > (SIZE_MAX - 1) / 3)
-                return "[len exceeds max]";
+                return "[leaflitter: len exceeds max]";
 
         size_t dst_len = cstr.len * 3;
 
         const unsigned char *cptr = (const unsigned char *)cstr.cptr;
 
-        if(dstr_heap) {
-                delete[] dstr_heap;
-                dstr_heap = NULL;
+        if(DstrHeap) {
+                delete[] DstrHeap;
+                DstrHeap = NULL;
         }
 
 	if((dst_len+1) > 1024) {
-		dstr_heap = new (std::nothrow) char[dst_len+1];
+		DstrHeap = new (std::nothrow) char[dst_len+1];
 
-		if(!dstr_heap)
-			return "[failed to alloc]";
+		if(!DstrHeap)
+			return "[leaflitter: failed to alloc]";
 
-		dstr = dstr_heap;
+		dstr = DstrHeap;
 	}
 	else {
 		dstr = dstr_buffer;
@@ -528,6 +565,7 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("name", 	&m_type_name),
 			  FH_TREE("size",	&m_type_size),
 			  FH_TREE("scope",	&m_type_context),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("values",	&m_type_values) }},
 
 {BOOLEAN_TYPE,		{ FH_TREE("name", 	&m_type_name),
@@ -573,12 +611,14 @@ struct generic_field_table FieldTable[] = {
 			  FH_SINT("align",	&m_type_align),
 			  FH_TREE("size",	&m_type_size),
 			  FH_TREE("scope",	&m_type_context),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("fields",	&m_type_fields) }},
 
 {UNION_TYPE,		{ FH_TREE("name", 	&m_type_name),
 			  FH_SINT("align",	&m_type_align),
 			  FH_TREE("size",	&m_type_size),
 			  FH_TREE("scope",	&m_type_context),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("fields",	&m_type_fields) }},
 
 {QUAL_UNION_TYPE},
@@ -1086,39 +1126,6 @@ struct generic_field_table FieldTable[] = {
 
 ////////////////////////////////////////////////////////////////////////////////
 /// TREE HANDLER
-static void free_spt_val(splay_tree_value value) {
-	delete (struct ast_queue_item *)value;
-}
-
-// The cache holds weak references. Leave the splay tree intact while walking it.
-static int collect_unmarked(splay_tree_node node, void *data) {
-
-	auto *keys = static_cast<vec<splay_tree_key> *>(data);
-
-	if (!ggc_marked_p((tree)node->key))
-		keys->safe_push(node->key);
-
-	return 0;
-}
-
-////////////////////
-void prune_tree_queue(void *, void *) {
-
-	if (!TreeQueue.sptree)
-		return;
-
-	// The C front end can collect between external declarations. Each dump
-	// must drain its FIFO synchronously before control returns to GCC.
-	gcc_assert(TreeQueue.n_fifo.is_empty());
-	vec<splay_tree_key> keys = vNULL;
-	splay_tree_foreach(TreeQueue.sptree, collect_unmarked, &keys);
-
-	for (splay_tree_key key : keys)
-		splay_tree_remove(TreeQueue.sptree, key);
-
-	keys.release();
-}
-
 ////////////////////
 const char *	location_to_str(struct location *loc) {
 

@@ -47,6 +47,26 @@ enum ast_dump_opts {
 	OPT_output		= 1 << 15,
 	OPT_show_help		= 1 << 30
 };
+//////////
+enum ll_plugin_event {
+        EVENT_NONE,
+        EVENT_FINISH_TYPE,
+        EVENT_FINISH_DECL,
+        EVENT_START_PARSE_FUNCTION,
+        EVENT_END_PARSE_FUNCTION,
+        EVENT_INCLUDE_FILE,
+        EVENT_GGC_MARKING,
+        EVENT_START_UNIT,
+        EVENT_FINISH_UNIT,
+        EVENT_PRE_GENERICIZE,
+	EVENT_PLUGIN_FINISH
+};
+
+//////////
+struct ll_event_entry {
+        enum ll_plugin_event code;
+        const char *name;
+};
 
 //////////
 static const char char_escapes[][3] = {
@@ -84,9 +104,19 @@ static const char char_escapes[][3] = {
     "f8", "f9", "fa", "fb", "fc", "fd", "fe", "ff",
 };
 
-extern char *dstr_heap;
+/////////
+struct location {
+        const char *file;
+        unsigned int line,col;
+};
+
+
+extern char *DstrHeap;
 extern int   DumpOpts; 
 extern FILE *DumpStream;
+extern struct ll_event_entry EventTable[];
+extern struct ast_node_queue TreeQueue;
+extern unsigned int CBcount;
 
 //////////////////////////////
 unsigned int enqueue_node(tree, bool);
@@ -95,7 +125,47 @@ void setup_tree_queue();
 void prune_tree_queue(void *, void *);
 void generic_dumper(tree);
 bool wanted_function(tree);
+struct location * get_source_location(tree);
+const char * location_to_str(struct location *);
 
-extern struct ast_node_queue TreeQueue;
 
+#define IS_DUMPER_CALLBACK(CODE) ((CODE == EVENT_FINISH_TYPE   || \
+                                   CODE == EVENT_FINISH_DECL   || \
+                                   CODE == EVENT_PRE_GENERICIZE))
+
+////////////////////
+static inline void print_callback_trace(tree t, struct ll_event_entry *ll_event) {
+
+        fprintf(DumpStream, "\n<%u> %s", ++CBcount, ll_event->name);
+
+        if(t && IS_DUMPER_CALLBACK(ll_event->code)) {
+                const char *tc_name = get_tree_code_name(TREE_CODE(t));
+                const char *ident   = NULL;
+
+                tree id_node = NULL_TREE;
+
+		if(TYPE_P(t)
+                        id_node = TYPE_IDENTIFIER(t);
+		else if(DECL_P(t)) 
+                        id_node = DECL_NAME(t);
+                
+
+                ident = id_node ? IDENTIFIER_POINTER(id_node) : "(anonymous)";
+
+                fprintf(DumpStream,"\t%s", tc_name);
+
+                if(DumpOpts & OPT_show_address)
+                        fprintf(DumpStream,"\t%p",t);
+
+                fprintf(DumpStream, "\tid: %s", ident);
+
+                if(TYPE_P(t))
+                        fprintf(DumpStream, "\tcomplete=%c", COMPLETE_TYPE_P(t) ? '1' : '0');
+
+                if(!(DumpOpts & OPT_no_locations))
+                        fprintf(DumpStream,"\tloc=%s", location_to_str(get_source_location(t)));
+        }
+        fputc('\n',DumpStream);
+
+}
 
