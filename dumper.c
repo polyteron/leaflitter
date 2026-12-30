@@ -1241,12 +1241,12 @@ void tree_handler(tree t, unsigned int n_idx) {
 				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, FH->m_get_char_ptr(t));
 				break;
 
-			case FT_cstr:
-				if(printable_cstr(FH->m_get_cstr(t))) 
-					fprintf(DumpStream,"value: \"%s\"", TREE_STRING_POINTER(t));
-				else 
-					fprintf(DumpStream, "%s: \"%s\"\t", FH->label, get_cstr_bytes(FH->m_get_cstr(t))); 
+			case FT_cstr: {
+				struct cstr_obj cstr = FH->m_get_cstr(t);
+				fprintf(DumpStream, "%s: \"%s\"\t", FH->label,
+					printable_cstr(cstr) ? cstr.cptr : get_cstr_bytes(cstr));
 				break;
+				}
 
 			case FT_rptr:
 				real_to_decimal(vbuff, FH->m_get_real_ptr(t), sizeof(vbuff), 0, 1);
