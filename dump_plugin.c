@@ -168,7 +168,7 @@ int  parse_option_list(const char *label, const char *value, const struct optarg
 
 	int flags = 0;
 
-	// Go through out table of saved optarg pointers
+	// Go through our table of saved optarg pointers
 	for(unsigned int i=0; i < n; i++) {
 		int found = 0;
 		// Search the option table for the flag which matches
@@ -208,7 +208,7 @@ int plugin_parse_args(struct plugin_name_args *plugin_info) {
 
 			if(!strcmp(options_table[j].name, key)) { 
 				int result = 0;
-				// If this option processing optarg lists
+				// If this option takes no argument
 				if(options_table[j].type == OPT_TYPE_bool) {
 					if(value) {
 						fprintf(stderr, "%s: option '%s' takes no optarg\n", 
@@ -297,7 +297,7 @@ static void dumptree_callback(void *gcc_data, void *user_data) {
 }
 
 ////////////////////
-// Whenever an include directorive is processed
+// Whenever GCC reports a file via #include or #line
 static void mark_include_file(void *gcc_data, void *user_data) {
 	fprintf(DumpStream, "<FILE %s>\n", (const char *)gcc_data); 
 }
@@ -362,6 +362,8 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 		return 1;
 	}
 
+	register_callback(plugin_info->base_name, PLUGIN_INFO, NULL, &plugin_details);
+
 	int result = plugin_parse_args(plugin_info);
 
 	if(result < 0) {
@@ -384,7 +386,7 @@ int plugin_init (struct plugin_name_args *plugin_info, struct plugin_gcc_version
 	}
 
 
-	// finish_Type, finishDecl, pre-Genericize
+	// finish_type, finish_decl, pre-genericize
 	const char *event_code[3] = {"T", "D", "G"}; 
 
 	register_callback(plugin_info->base_name, PLUGIN_GGC_MARKING, &prune_tree_queue, NULL);

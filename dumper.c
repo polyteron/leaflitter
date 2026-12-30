@@ -109,7 +109,7 @@ struct cstr_obj {
 #define RETURN_BOOL(EVAL) return (EVAL) ? 1 : 0
 
 //// Type fields
-bool		m_type_transparent_aggr(tree t) { RETURN_BOOL(TYPE_TRANSPARENT_AGGR(t)); } 
+bool		m_type_transparent_aggr(tree t) { return TYPE_TRANSPARENT_AGGR(t); } 
 bool		m_type_unsigned(tree t)		{ return TYPE_UNSIGNED(t); }
 int		m_type_align(tree t) 		{ return TYPE_ALIGN(t); }
 int		m_type_precision(tree t) 	{ return TYPE_PRECISION(t); }
@@ -147,8 +147,8 @@ tree		m_tree_operand_3(tree t)	{ return TREE_OPERAND(t,3); }
 
 //// Various ungrouped
 tree		m_call_expr_fn(tree t)		{ return CALL_EXPR_FN(t); }
-tree		m_min_value(tree t)		{ return TYPE_MIN_VALUE(t); }
-tree		m_max_value(tree t)		{ return TYPE_MAX_VALUE(t); }
+tree		m_type_min_value(tree t)	{ return TYPE_MIN_VALUE(t); }
+tree		m_type_max_value(tree t)	{ return TYPE_MAX_VALUE(t); }
 int		m_constructor_nelts(tree t)	{ return CONSTRUCTOR_NELTS(t); }
 tree		m_asm_string(tree t)		{ return ASM_STRING(t); }
 tree		m_asm_inputs(tree t)		{ return ASM_INPUTS(t); }
@@ -178,9 +178,9 @@ tree		m_case_high(tree t)		{ return CASE_HIGH(t); }
 tree		m_case_chain(tree t)		{ return CASE_CHAIN(t); }	
 
 //// Declaration fields
-bool		m_decl_external(tree t) 	{ RETURN_BOOL(DECL_EXTERNAL(t)); }
-bool		m_decl_register(tree t) 	{ RETURN_BOOL(DECL_REGISTER(t)); }
-bool		m_decl_thread_local(tree t)     { RETURN_BOOL(DECL_THREAD_LOCAL_P(t)); }
+bool		m_decl_external(tree t) 	{ return DECL_EXTERNAL(t); }
+bool		m_decl_register(tree t) 	{ return DECL_REGISTER(t); }
+bool		m_decl_thread_local_p(tree t)   { return DECL_THREAD_LOCAL_P(t); }
 int		m_decl_align(tree t)		{ return DECL_ALIGN(t); }
 tree		m_decl_name(tree t)	  	{ return DECL_NAME(t); }
 tree		m_decl_chain(tree t)		{ return DECL_CHAIN(t); }
@@ -200,10 +200,10 @@ tree		m_decl_expr_decl(tree t)	{ return DECL_EXPR_DECL(t); }
 
 tree		m_compound_literal_expr_decl_expr(tree t)	
 						{ return COMPOUND_LITERAL_EXPR_DECL_EXPR(t); }
-
-wide_int	m_wideint(tree t)		{ return wi::to_wide(t); }
 void 		m_polyint(tree t)		{ return; }
-struct cstr_obj m_get_cstr(tree t)		{ return { (size_t)(TREE_STRING_LENGTH(t)),
+
+wide_int	h_wideint(tree t)		{ return wi::to_wide(t); }
+struct cstr_obj h_get_cstr(tree t)		{ return { (size_t)(TREE_STRING_LENGTH(t)),
 							           TREE_STRING_POINTER(t) }; }
 
 
@@ -212,23 +212,23 @@ struct cstr_obj m_get_cstr(tree t)		{ return { (size_t)(TREE_STRING_LENGTH(t)),
 /// more logic than simply wrapping a macro in a return expression.
 
 ///////////////////
-tree	m_fn_decl_chain(tree t) {
+tree	cm_fn_decl_chain(tree t) {
 	tree next = DECL_CHAIN(t);
 
-	// Built-in decls chain to each other; stop at the first one
+	// Built-in decls chain to each other; stop at the first undeclared one
 	return (next && DECL_IS_UNDECLARED_BUILTIN(next)) ? NULL : next;
 }
 
 ///////////////////
-bool	m_decl_artificial(tree t) {
+bool	cm_decl_artificial(tree t) {
 	// Verify artificiality and return result
 	RETURN_BOOL(CODE_CONTAINS_STRUCT(TREE_CODE(t), TS_DECL_COMMON) && DECL_ARTIFICIAL(t)); 
 }
 
 ////////////////////
-tree	m_decl_assembler_name(tree t) { 
+tree	cm_decl_assembler_name(tree t) {
 
-	// Verify we have a unique assembler name, and provide it
+	// Verify we have an assembler name different from DECL_NAME, and provide it
 	if(HAS_DECL_ASSEMBLER_NAME_P(t) && DECL_ASSEMBLER_NAME_SET_P(t) &&
 	   DECL_ASSEMBLER_NAME(t) != DECL_NAME(t)) {
 		return DECL_ASSEMBLER_NAME(t);
@@ -245,7 +245,7 @@ struct location {
 };
 
 ////////////////////
-struct location * m_decl_source_location(tree t) {
+struct location * get_source_location(tree t) {
 	struct location *src = new(struct location);
 	
 	src->file = NULL;
@@ -360,7 +360,7 @@ vec<void *> *	iterate_vector_cst_list(tree t) {
 
 	vec<void *> *list = new vec<void *>();
 
-	// Element count is a poly_int; it is a plain constant on non-SVE targets
+	// Element count is a poly_int; it is a plain constant for fixed-length vectors
 	unsigned HOST_WIDE_INT nelts = VECTOR_CST_NELTS(t).to_constant();
 
 	for(unsigned HOST_WIDE_INT i = 0; i < nelts; i++) {
@@ -418,7 +418,7 @@ typedef     struct cstr_obj (*fh_cstr)(tree);
 typedef       vec<void *> * (*fh_list)(tree);
 typedef   struct location * (*fh_location)(tree);
 
-// call back information for field handling nodes
+// callback information for field handling nodes
 struct generic_field_info {
 
 	const char 		*label;
@@ -427,16 +427,16 @@ struct generic_field_info {
 	// GENERIC field handler callbacks
 	// which return the related type
 	union {
-		fh_tree		m_get_tree;
-		fh_bool		m_get_bool;
-		fh_int		m_get_int;
-		fh_polyint	m_get_polyint;
-		fh_wideint	m_get_wideint;
-		fh_location	m_get_location;
-		fh_char_ptr	m_get_char_ptr;
-		fh_cstr		m_get_cstr;
-		fh_real_ptr	m_get_real_ptr;
-		fh_list		m_get_list;
+		fh_tree		get_tree;
+		fh_bool		get_bool;
+		fh_int		get_int;
+		fh_polyint	get_polyint;
+		fh_wideint	get_wideint;
+		fh_location	get_location;
+		fh_char_ptr	get_char_ptr;
+		fh_cstr		get_cstr;
+		fh_real_ptr	get_real_ptr;
+		fh_list		get_list;
 	};
 };
 
@@ -449,55 +449,65 @@ struct generic_field_table {
 ////////////////////////////////////////////////////////////////////////////////
 /// COMMON FIELD TABLE ENTRY MACROS 
 
-// We use the tree code to index this array and lookup what fields
-// we are accessing, what data they return and what function to call
-// in order to retrieve them.
+// For each field from a tree node we return one of a few types, but our methods
+// for retrieving those values varies by node. These macros below are used
+// to simplify building the callback tables for those fields.
 
 //		    Field text label, Field data type,    Field handler ptr union <-> typecast
-#define FH_TREE(N,H) 	{ .label = N, .type = FT_tree, 	 .m_get_tree     = (fh_tree)H     }
-#define FH_BOOL(N,H) 	{ .label = N, .type = FT_bool, 	 .m_get_bool     = (fh_bool)H     }
-#define FH_SINT(N,H)	{ .label = N, .type = FT_int,  	 .m_get_int      = (fh_int)H      }
-#define FH_POLY(N,H)	{ .label = N, .type = FT_polyint,.m_get_polyint  = (fh_polyint)H  }
-#define FH_WINT(N,H)	{ .label = N, .type = FT_wideint,.m_get_wideint  = (fh_wideint)H  }
-#define FH_SLOC(N,H)	{ .label = N, .type = FT_sloc, 	 .m_get_location = (fh_location)H }
-#define FH_CPTR(N,H) 	{ .label = N, .type = FT_cptr, 	 .m_get_char_ptr = (fh_char_ptr)H }
-#define FH_CSTR(N,H)	{ .label = N, .type = FT_cstr,   .m_get_cstr     = (fh_cstr)H     }
-#define FH_RPTR(N,H) 	{ .label = N, .type = FT_rptr, 	 .m_get_real_ptr = (fh_real_ptr)H }
-#define FH_LIST(N,H)	{ .label = N, .type = FT_list, 	 .m_get_list     = (fh_list)H     }
+#define FH_TREE(N,H) 	{ .label = N, .type = FT_tree, 	 .get_tree     = (fh_tree)H     }
+#define FH_BOOL(N,H) 	{ .label = N, .type = FT_bool, 	 .get_bool     = (fh_bool)H     }
+#define FH_SINT(N,H)	{ .label = N, .type = FT_int,  	 .get_int      = (fh_int)H      }
+#define FH_POLY(N,H)	{ .label = N, .type = FT_polyint,.get_polyint  = (fh_polyint)H  }
+#define FH_WINT(N,H)	{ .label = N, .type = FT_wideint,.get_wideint  = (fh_wideint)H  }
+#define FH_SLOC(N,H)	{ .label = N, .type = FT_sloc, 	 .get_location = (fh_location)H }
+#define FH_CPTR(N,H) 	{ .label = N, .type = FT_cptr, 	 .get_char_ptr = (fh_char_ptr)H }
+#define FH_CSTR(N,H)	{ .label = N, .type = FT_cstr,   .get_cstr     = (fh_cstr)H     }
+#define FH_RPTR(N,H) 	{ .label = N, .type = FT_rptr, 	 .get_real_ptr = (fh_real_ptr)H }
+#define FH_LIST(N,H)	{ .label = N, .type = FT_list, 	 .get_list     = (fh_list)H     }
 
-// These should save a bunch of visual space in the able without
-// sactificing the ability to reference them easily.
-//
 // Node is empty, just print the name
 #define NO_FIELDS		   { NULL, FT_none,    NULL }
 
-// Typical expressions wihtout named fields
+// Many nodes have a common set of fields. We use these to represent them
+// rather than repeat all the individual field definitions.
+
+// Typical expressions without named fields
 #define COMMON_UNARY_EXPR_FIELDS     FH_TREE("type",	&m_tree_type),		  \
-				     FH_SLOC("loc",	&m_decl_source_location), \
+				     FH_SLOC("loc",	&get_source_location), \
 				     FH_TREE("operand",	&m_tree_operand_0)	  \
 
 #define COMMON_BINARY_EXPR_FIELDS    FH_TREE("type",	&m_tree_type),		  \
-				     FH_SLOC("loc",	&m_decl_source_location), \
+				     FH_SLOC("loc",	&get_source_location), \
 				     FH_TREE("A",	&m_tree_operand_0),	  \
 				     FH_TREE("B",	&m_tree_operand_1)	  \
 
 // Expressions with specific field names
 #define UNARY_EXPR_FIELD(A)	     FH_TREE("type",	&m_tree_type),		  \
-				     FH_SLOC("loc",	&m_decl_source_location), \
+				     FH_SLOC("loc",	&get_source_location), \
 				     FH_TREE(A,		&m_tree_operand_0)	  \
 
 #define BINARY_EXPR_FIELDS(A,B)      FH_TREE("type", 	&m_tree_type),		  \
-				     FH_SLOC("loc",  	&m_decl_source_location), \
+				     FH_SLOC("loc",  	&get_source_location), \
 				     FH_TREE(A,      	&m_tree_operand_0),	  \
 				     FH_TREE(B,      	&m_tree_operand_1)	  \
 
 #define TERNARY_EXPR_FIELDS(A,B,C)   FH_TREE("type",	&m_tree_type),		  \
-				     FH_SLOC("loc",	&m_decl_source_location), \
+				     FH_SLOC("loc",	&get_source_location), \
 				     FH_TREE(A,		&m_tree_operand_0),	  \
 				     FH_TREE(B,		&m_tree_operand_1),  	  \
 				     FH_TREE(C,		&m_tree_operand_2)	  \
+
 ////////////////////////////////////////////////////////////////////////////////
 /// FIELD TABLE DEFINITION
+
+// The field definition table maps field handlers to fields available
+// for many nodes. Not all nodes are defined, some are C++, some belong 
+// to other languages, some are for different architectures.
+//
+// You should also assume that not all fields are configured for access
+// in this manner as well, as I focused on those most relevant. For a
+// complete list you should reference the GCC internals document or 
+// appropriate source file. (often tree.def, or tree.h)
 
 // TREE TABLE v14.3.1 BEGIN >>
 struct generic_field_table FieldTable[] = {
@@ -525,8 +535,8 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("size",	&m_type_size) }},
 
 {INTEGER_TYPE,		{ FH_TREE("name", 	&m_type_name),
-			  FH_TREE("min",	&m_min_value),
-			  FH_TREE("max",	&m_max_value),
+			  FH_TREE("min",	&m_type_min_value),
+			  FH_TREE("max",	&m_type_max_value),
 			  FH_BOOL("unsigned",	&m_type_unsigned),
 			  FH_SINT("align",	&m_type_align),
 		 	  FH_TREE("size",	&m_type_size) }},
@@ -584,7 +594,7 @@ struct generic_field_table FieldTable[] = {
 {VOID_CST,		{ FH_TREE("type",       &m_tree_type) }}, 
 
 {INTEGER_CST,		{ FH_TREE("type",	&m_tree_type), 
-			  FH_WINT("value",	&m_wideint) }},
+			  FH_WINT("value",	&h_wideint) }},
 {POLY_INT_CST},		// !x86
 
 {REAL_CST,		{ FH_TREE("type",	&m_tree_type), 
@@ -598,22 +608,22 @@ struct generic_field_table FieldTable[] = {
                           FH_LIST("N",		&iterate_vector_cst_list) }},
 
 {STRING_CST,		{ FH_SINT("length",	&m_tree_string_length),
-                          FH_CSTR("value",      &m_get_cstr) }},
+                          FH_CSTR("value",      &h_get_cstr) }},
 
 {FUNCTION_DECL,		{ FH_TREE("name",	&m_decl_name),
 			  FH_TREE("type",	&m_tree_type), 
 			  FH_TREE("args",	&m_decl_arguments),
 			  FH_TREE("scope",	&m_decl_context),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_BOOL("is_extern",	&m_decl_external),
 			  FH_BOOL("is_public",	&m_tree_public),
-			  FH_TREE("chain",	&m_fn_decl_chain),
+			  FH_TREE("chain",	&cm_fn_decl_chain),
 			  FH_TREE("result",	&m_decl_result),
 			  FH_TREE("body",	&m_decl_saved_tree) }},
 
 {LABEL_DECL,		{ FH_TREE("name",	&m_decl_name),
 			  FH_TREE("scope",	&m_decl_context),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("chain",	&m_decl_chain) }},
 
 {FIELD_DECL,		{ FH_TREE("name",	&m_decl_name),
@@ -621,7 +631,7 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("scope",	&m_decl_field_context),
 			  FH_TREE("offset",	&m_decl_field_offset),
 			  FH_TREE("offset_bits",&m_decl_field_bit_offset),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("initial",	&m_decl_initial),	
 			  FH_TREE("size",	&m_decl_size),
 			  FH_SINT("align",	&m_decl_align),
@@ -631,7 +641,7 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("type",	&m_tree_type), 
 			  FH_TREE("scope",	&m_decl_context),
 			  FH_TREE("initial",	&m_decl_initial),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_BOOL("is_extern",	&m_decl_external),
 			  FH_BOOL("is_public",	&m_tree_public),
 			  FH_BOOL("is_used",	&m_tree_used),
@@ -641,14 +651,14 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("type",	&m_tree_type), 
 			  FH_TREE("scope",	&m_decl_context),
 			  FH_TREE("initial",	&m_decl_initial),	
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("chain",	&m_decl_chain) }},
 
 {PARM_DECL,		{ FH_TREE("name",	&m_decl_name),
 			  FH_TREE("scope",	&m_decl_context),
-			  FH_TREE("type",	&m_tree_type),     // promoted type
-//			  FH_TREE("type",	&m_decl_arg_type), // argument type
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_TREE("type",	&m_tree_type),     // parameter type
+//			  FH_TREE("type",	&m_decl_arg_type), // argument type (possibly promoted)
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_BOOL("is_register",&m_decl_register),
 			  FH_BOOL("is_used",	&m_tree_used),
 			  FH_TREE("chain",	&m_decl_chain) }},
@@ -657,18 +667,18 @@ struct generic_field_table FieldTable[] = {
 			  FH_TREE("scope",	&m_decl_context),
 			  FH_TREE("type",	&m_tree_type), 
 			  FH_TREE("type_def",	&m_decl_original_type),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_BOOL("is_public",	&m_tree_public),
 			  FH_TREE("chain",	&m_decl_chain) }},
 
 {RESULT_DECL,		{ FH_TREE("type",	&m_tree_type), 
 			  FH_TREE("scope",	&m_decl_context),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_BOOL("is_extern",	&m_decl_external),
 			  FH_BOOL("is_public",	&m_tree_public),
 			  FH_TREE("chain",	&m_decl_chain) }},
 {DEBUG_EXPR_DECL},
-{DEBUG_BEGIN_STMT,	{ FH_SLOC("loc",	&m_decl_source_location) }},
+{DEBUG_BEGIN_STMT,	{ FH_SLOC("loc",	&get_source_location) }},
 {NAMESPACE_DECL},
 {IMPORTED_DECL},
 {NAMELIST_DECL},
@@ -713,7 +723,7 @@ struct generic_field_table FieldTable[] = {
 {BIND_EXPR,		{ BINARY_EXPR_FIELDS("declarations","scope") }},
 
 {CALL_EXPR,		{ FH_TREE("type", &m_tree_type),
-			  FH_SLOC("loc",  &m_decl_source_location),
+			  FH_SLOC("loc",  &get_source_location),
 			  FH_TREE("fn",   &m_call_expr_fn), 
 			  FH_LIST("args", &iterate_call_args) }}, 
 {WITH_CLEANUP_EXPR},
@@ -790,7 +800,7 @@ struct generic_field_table FieldTable[] = {
 {NON_LVALUE_EXPR,	{ COMMON_UNARY_EXPR_FIELDS  }}, 
 
 {COMPOUND_LITERAL_EXPR,	{ FH_TREE("type",	&m_tree_type),
-			  FH_SLOC("loc",	&m_decl_source_location),
+			  FH_SLOC("loc",	&get_source_location),
 			  FH_TREE("decl_expr",	&m_compound_literal_expr_decl_expr) }},
 
 {SAVE_EXPR,		{ COMMON_UNARY_EXPR_FIELDS  }}, 
@@ -1127,6 +1137,8 @@ const char *	location_to_str(struct location *loc) {
 }
 
 ////////////////////
+// NUL-terminated strings of up to 64 printable ASCII characters
+// are safe for printing with plain libc string handling
 static bool printable_cstr(struct cstr_obj s) {
 
         if(!s.len) 
@@ -1148,6 +1160,8 @@ static bool printable_cstr(struct cstr_obj s) {
 }
 
 ////////////////////
+// For resolving numeric constants from tree node references
+// when specified by plugin option 'resolve=consts'
 void print_numeric_const(tree t) {
 
 	char vbuff[32];
@@ -1157,7 +1171,7 @@ void print_numeric_const(tree t) {
 	enum tree_code tc = TREE_CODE(t);			
 
 	if(tc == INTEGER_CST) {
-		print_dec(m_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
+		print_dec(h_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
 	}
 	else if(tc == REAL_CST) {
 		real_to_decimal(vbuff, m_tree_real_cst_ptr(t), sizeof(vbuff), 0, 1);
@@ -1179,12 +1193,12 @@ void tree_handler(tree t, unsigned int n_idx) {
 		fprintf(stderr, "leaflitter: tree_handler() - NULL tree\n");
 		return;
 	}
-
+	// Sanity checking on tree code value
 	if((tc = TREE_CODE(t)) >= MAX_TREE_CODES) {
 		fprintf(stderr, "leaflitter: tree_handler() - Bad tree code: %d\n",tc);
 		return;
 	}
-
+	// Make sure we have a definition in the tree field table
 	if(FieldTable[tc].code != tc) {
 		fprintf(stderr, "leaflitter: tree_handler() - FieldTable row %d holds %s, expected %s\n", tc,
 				get_tree_code_name(FieldTable[tc].code), get_tree_code_name(tc));
@@ -1202,43 +1216,44 @@ void tree_handler(tree t, unsigned int n_idx) {
 	// Get the pointer to the start of the field array for less complicated access
 	struct generic_field_info *FH = &FieldTable[tc].fields[0];
 
-	// Scan through the field definitions and print ones which have static values
+	// Scan through the field definitions and print ones which have plain values
+	// which do not need deeper inspection
 	for(int i=0; i < 12 && FH->type != FT_invalid; FH++, i++) {
 
 		switch(FH->type) {
 			case FT_bool:
-				fprintf(DumpStream, "%s: %c\t",FH->label, FH->m_get_bool(t) ? 'T' : 'F');
+				fprintf(DumpStream, "%s: %c\t",FH->label, FH->get_bool(t) ? 'T' : 'F');
 				break;
 
 			case FT_int:
-				fprintf(DumpStream, "%s: %d\t",FH->label, FH->m_get_int(t));
+				fprintf(DumpStream, "%s: %d\t",FH->label, FH->get_int(t));
 				break;
 
 			case FT_wideint:
 				fprintf(DumpStream, "%s: ",FH->label);
-				print_dec(FH->m_get_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
+				print_dec(FH->get_wideint(t), DumpStream, TYPE_SIGN(TREE_TYPE(t)));
 				fprintf(DumpStream, "\t");
 				break;
 
 			case FT_cptr:
-				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, FH->m_get_char_ptr(t));
+				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, FH->get_char_ptr(t));
 				break;
 
 			case FT_cstr: {
-				struct cstr_obj cstr = FH->m_get_cstr(t);
+				struct cstr_obj cstr = FH->get_cstr(t);
 				fprintf(DumpStream, "%s: \"%s\"\t", FH->label,
 					printable_cstr(cstr) ? cstr.cptr : get_cstr_bytes(cstr));
 				break;
 				}
 
 			case FT_rptr:
-				real_to_decimal(vbuff, FH->m_get_real_ptr(t), sizeof(vbuff), 0, 1);
+				real_to_decimal(vbuff, FH->get_real_ptr(t), sizeof(vbuff), 0, 1);
 				fprintf(DumpStream, "%s: %s\t", FH->label, vbuff);
 				break;
 
 			case FT_sloc:
 				if(!(DumpOpts & OPT_no_locations))
-					fprintf(DumpStream, "%s: %s\t",FH->label,location_to_str(FH->m_get_location(t)));
+					fprintf(DumpStream, "%s: %s\t",FH->label,location_to_str(FH->get_location(t)));
 				break;
 
 			case FT_tree:
@@ -1258,7 +1273,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 		// A single tree reference
 		if(FH->type == FT_tree) {
 			// Are we processing a function?
-			if(FH->m_get_tree == m_decl_saved_tree) {
+			if(FH->get_tree == m_decl_saved_tree) {
 				// Should we skip the function body?
 				if(DumpOpts & OPT_no_func_bodies)
 					continue;
@@ -1273,7 +1288,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 					continue;
 			}
 			
-			if(next = FH->m_get_tree(t)) {
+			if(next = FH->get_tree(t)) {
 				fprintf(DumpStream, "%s: [%u]",FH->label, enqueue_node(next,false));
 				
 				// Resolve identifiers and names?
@@ -1286,7 +1301,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 				} // Resolve constants?
 				else if((DumpOpts & OPT_resolve_consts) && IS_CONSTANT(next)) {
 					if((TREE_CODE(next) == STRING_CST)) {
-						if(printable_cstr(m_get_cstr(next)))
+						if(printable_cstr(h_get_cstr(next)))
 							fprintf(DumpStream,"(\"%s\")", TREE_STRING_POINTER(next));
 					}
 					else {
@@ -1299,7 +1314,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 		else if(FH->type == FT_list) {
 
 			// Get list from field handler
-			vec<void *> *list = FH->m_get_list(t); 
+			vec<void *> *list = FH->get_list(t);
 
 			// Constructors have index and value tree references 
 			if(tc == CONSTRUCTOR) {
@@ -1333,7 +1348,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 
 ////////////////////
 void setup_tree_queue() {
-	// intialize queue
+	// initialize queue
 	TreeQueue.sptree = splay_tree_new(splay_tree_compare_pointers, 0, &free_spt_val);
 	TreeQueue.index  = 0;
 	TreeQueue.head   = 0;
@@ -1342,6 +1357,8 @@ void setup_tree_queue() {
 }
 
 ////////////////////
+// This is our plain GENERIC dumper function which is called by
+// our callback handler.
 void generic_dumper(tree t) {
 
 	if(!t)
@@ -1353,6 +1370,7 @@ void generic_dumper(tree t) {
 	// Queue the root node for the callback
 	enqueue_node(t, true);
 
+	// Special type handling for previously incomplete variants
 	if(TYPE_P(t) && COMPLETE_TYPE_P(t)) {
 		for(tree v = TYPE_MAIN_VARIANT(t); v; v = TYPE_NEXT_VARIANT(v)) {
 
@@ -1373,7 +1391,9 @@ void generic_dumper(tree t) {
 	
 	struct ast_queue_item *item;
 
+	// Dequeue whatever nodes we have and send them to tree_handler()
 	while(item = dequeue_node(&TreeQueue)) {
+		// Track type completion 
 		if(TYPE_P(item->t)) 
 			item->is_incomplete = !COMPLETE_TYPE_P(item->t);
 		
