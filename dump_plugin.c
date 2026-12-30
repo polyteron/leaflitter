@@ -124,7 +124,7 @@ static const char *opt_output_file   = NULL;
 static const struct options_entry options_table[] = {
 	{ "output",	    OPT_TYPE_value, OPT_output,		 {.opt_value = &opt_output_file}   }, 
 	{ "function",	    OPT_TYPE_value, OPT_function,	 {.opt_value = &opt_dump_function} }, 
-	{ "events-only",    OPT_TYPE_bool,  OPT_events_only,	 NULL },
+	{ "events-only",    OPT_TYPE_bool,  OPT_events_only | OPT_trace_callbacks, NULL },
         { "no-func-bodies", OPT_TYPE_bool,  OPT_no_func_bodies,  NULL },
         { "no-locations",   OPT_TYPE_bool,  OPT_no_locations,    NULL },
 	{ "address",        OPT_TYPE_bool,  OPT_show_address,    NULL },
@@ -346,9 +346,18 @@ static void dumptree_brief_callback(void *gcc_data, void *user_data) {
 }
 
 ////////////////////
-static void mark_include_file(void*,void*);
+bool wanted_function(tree t) {
+	bool result = false;
 
+	if(tree name = DECL_NAME(t)) 
+		result = !strcmp(IDENTIFIER_POINTER(name), opt_dump_function);
+
+	return result;
+}
+
+//////////
 static unsigned int cb_count;
+
 ////////////////////
 static void dumptree_callback(void *gcc_data, void *user_data) {
 
@@ -367,6 +376,12 @@ static void dumptree_callback(void *gcc_data, void *user_data) {
 	// as they are incomplete
 	if(*(char *)user_data == 'D' && TREE_CODE(t) == FIELD_DECL) 
 		return;
+
+	if(*(const char *)user_data == 'G') {
+		// Skip unwanted functions if we are filtering
+		if((DumpOpts & OPT_function) && !wanted_function(t)) 
+			return;
+	}
 
 	generic_dumper(t);
 }

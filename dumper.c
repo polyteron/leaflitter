@@ -1211,7 +1211,7 @@ void tree_handler(tree t, unsigned int n_idx) {
 	if(DumpOpts & OPT_show_address)
 		fprintf(DumpStream, "[%u] %p \t%-20s",n_idx,t, get_tree_code_name(tc));
 	else 
-		fprintf(DumpStream, "[%u] %-20s",n_idx, get_tree_code_name(tc));
+		fprintf(DumpStream, "[%u] %-22s",n_idx, get_tree_code_name(tc));
 
 	tree	next;
 	char    vbuff[32];
@@ -1242,7 +1242,10 @@ void tree_handler(tree t, unsigned int n_idx) {
 				break;
 
 			case FT_cstr:
-				fprintf(DumpStream, "%s: \"%s\"\t", FH->label, get_cstr_bytes(FH->m_get_cstr(t))); 
+				if(printable_cstr(FH->m_get_cstr(t))) 
+					fprintf(DumpStream,"value: \"%s\"", TREE_STRING_POINTER(t));
+				else 
+					fprintf(DumpStream, "%s: \"%s\"\t", FH->label, get_cstr_bytes(FH->m_get_cstr(t))); 
 				break;
 
 			case FT_rptr:
@@ -1271,9 +1274,21 @@ void tree_handler(tree t, unsigned int n_idx) {
 
 		// A single tree reference
 		if(FH->type == FT_tree) {
-			// Should we skip the function body?
-			if((DumpOpts & OPT_no_func_bodies) && FH->m_get_tree == m_decl_saved_tree)
-				continue;
+			// Are we processing a function?
+			if(FH->m_get_tree == m_decl_saved_tree) {
+				// Should we skip the function body?
+				if(DumpOpts & OPT_no_func_bodies)
+					continue;
+
+				// Has the function definition been completed?
+				tree init = DECL_INITIAL(t);
+				if(!init || init == error_mark_node)
+					continue;
+
+				// Are we filtering functions?
+				if((DumpOpts & OPT_function) && !wanted_function(t)) 
+					continue;
+			}
 			
 			if(next = FH->m_get_tree(t)) {
 				fprintf(DumpStream, "%s: [%u]",FH->label, enqueue_node(next,false));

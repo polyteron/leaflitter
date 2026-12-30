@@ -42,7 +42,7 @@ enum ast_dump_opts {
 	OPT_no_locations	= 1 << 10,
 	OPT_show_address	= 1 << 11,
 	OPT_trace_callbacks	= 1 << 12,
-	OPT_events_only		= (1 << 13) | OPT_trace_callbacks,
+	OPT_events_only		= 1 << 13,
 	OPT_function		= 1 << 14,
 	OPT_output		= 1 << 15,
 	OPT_show_help		= 1 << 30
@@ -94,6 +94,7 @@ int  check_queue(tree);
 void setup_tree_queue();
 void prune_tree_queue(void *, void *);
 void generic_dumper(tree);
+bool wanted_function(tree);
 
 extern struct ast_node_queue TreeQueue;
 
