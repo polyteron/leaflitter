@@ -1,0 +1,42 @@
+
+<1> FINISH_DECL	parm_decl	id: x	loc=03-body.c:1:15
+[0] parm_decl             loc: 03-body.c:1:15	is_register: F	is_used: F	name: [1](x)	type: [2](int)	
+[1] identifier_node       length: 1	string: "x"	
+[2] integer_type          unsigned: F	align: 32	name: [3]	min: [4](-2147483648)	max: [5](2147483647)	size: [6](32)	
+[3] type_decl             loc: (none)	is_public: F	name: [7](int)	type: [2](int)	
+[4] integer_cst           value: -2147483648	type: [2](int)	
+[5] integer_cst           value: 2147483647	type: [2](int)	
+[6] integer_cst           value: 32	type: [8](bitsizetype)	
+[7] identifier_node       length: 3	string: "int"	
+[8] integer_type          unsigned: T	align: 128	name: [9](bitsizetype)	min: [10](0)	max: [11](340282366920938463463374607431768211455)	size: [12](128)	
+[9] identifier_node       length: 11	string: "bitsizetype"	
+[10] integer_cst           value: 0	type: [8](bitsizetype)	
+[11] integer_cst           value: 340282366920938463463374607431768211455	type: [8](bitsizetype)	
+[12] integer_cst           value: 128	type: [8](bitsizetype)	
+<BEGIN FUNCTION twice>
+
+<2> FINISH_DECL	var_decl	id: y	loc=03-body.c:3:9
+[13] var_decl              loc: 03-body.c:3:9	is_extern: F	is_public: F	is_used: F	name: [14](y)	type: [2](int)	scope: [15]	initial: [16]	
+[14] identifier_node       length: 1	string: "y"	
+[15] function_decl         loc: 03-body.c:1:5	is_extern: F	is_public: T	name: [17](twice)	type: [18]	args: [0]	result: [19]	
+[16] mult_expr             loc: 03-body.c:3:0	type: [2](int)	A: [0]	B: [20](2)	
+[17] identifier_node       length: 5	string: "twice"	
+[18] function_type         returns: [2](int)	params: [21]	
+[19] result_decl           loc: 03-body.c:1:1	is_extern: F	is_public: F	type: [2](int)	
+[20] integer_cst           value: 2	type: [2](int)	
+[21] tree_list             value: [2](int)	chain: [22]	
+[22] tree_list             value: [23](void)	
+[23] void_type             name: [24]	
+[24] type_decl             loc: (none)	is_public: F	name: [25](void)	type: [23](void)	
+[25] identifier_node       length: 4	string: "void"	
+
+<3> PRE_GENERICIZE	function_decl	id: twice	loc=03-body.c:1:5
+[15] function_decl         loc: 03-body.c:1:5	is_extern: F	is_public: T	name: [17](twice)	type: [18]	args: [0]	result: [19]	body: [26]	
+[26] bind_expr             loc: 03-body.c:2:0	type: [23](void)	declarations: [13]	scope: [27]	
+[27] statement_list         [28]:(decl_expr) [29]:(return_expr)
+[28] decl_expr             decl: [13]	
+[29] return_expr           loc: 03-body.c:4:0	type: [23](void)	ret_expr: [30]	
+[30] modify_expr           loc: 03-body.c:4:0	type: [2](int)	A: [19]	B: [13]	
+<END FUNCTION twice>
+
+<4> PLUGIN_FINISH

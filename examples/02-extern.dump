@@ -1,0 +1,28 @@
+
+<1> FINISH_DECL	var_decl	id: count	loc=02-extern.c:1:12
+[0] var_decl              loc: 02-extern.c:1:12	is_extern: T	is_public: T	is_used: F	name: [1](count)	type: [2](int)	
+[1] identifier_node       length: 5	string: "count"	
+[2] integer_type          unsigned: F	align: 32	name: [3]	min: [4](-2147483648)	max: [5](2147483647)	size: [6](32)	
+[3] type_decl             loc: (none)	is_public: F	name: [7](int)	type: [2](int)	
+[4] integer_cst           value: -2147483648	type: [2](int)	
+[5] integer_cst           value: 2147483647	type: [2](int)	
+[6] integer_cst           value: 32	type: [8](bitsizetype)	
+[7] identifier_node       length: 3	string: "int"	
+[8] integer_type          unsigned: T	align: 128	name: [9](bitsizetype)	min: [10](0)	max: [11](340282366920938463463374607431768211455)	size: [12](128)	
+[9] identifier_node       length: 11	string: "bitsizetype"	
+[10] integer_cst           value: 0	type: [8](bitsizetype)	
+[11] integer_cst           value: 340282366920938463463374607431768211455	type: [8](bitsizetype)	
+[12] integer_cst           value: 128	type: [8](bitsizetype)	
+
+<2> FINISH_DECL	var_decl	id: count	loc=02-extern.c:2:5
+[0] var_decl              loc: 02-extern.c:2:5	is_extern: F	is_public: T	is_used: F	name: [1](count)	type: [2](int)	initial: [13](4)	
+[13] integer_cst           value: 4	type: [2](int)	
+
+<3> FINISH_DECL	var_decl	id: p	loc=02-extern.c:3:6
+[14] var_decl              loc: 02-extern.c:3:6	is_extern: F	is_public: T	is_used: F	name: [15](p)	type: [16]	initial: [17]	
+[15] identifier_node       length: 1	string: "p"	
+[16] pointer_type          align: 64	size: [18](64)	deref_type: [2](int)	
+[17] addr_expr             loc: 02-extern.c:3:0	type: [16]	operand: [0]	
+[18] integer_cst           value: 64	type: [8](bitsizetype)	
+
+<4> PLUGIN_FINISH

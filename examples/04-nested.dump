@@ -1,0 +1,54 @@
+
+<1> FINISH_DECL	parm_decl	id: x	loc=04-nested.c:1:15
+[0] parm_decl             loc: 04-nested.c:1:15	is_register: F	is_used: F	name: [1](x)	type: [2](int)	
+[1] identifier_node       length: 1	string: "x"	
+[2] integer_type          unsigned: F	align: 32	name: [3]	min: [4](-2147483648)	max: [5](2147483647)	size: [6](32)	
+[3] type_decl             loc: (none)	is_public: F	name: [7](int)	type: [2](int)	
+[4] integer_cst           value: -2147483648	type: [2](int)	
+[5] integer_cst           value: 2147483647	type: [2](int)	
+[6] integer_cst           value: 32	type: [8](bitsizetype)	
+[7] identifier_node       length: 3	string: "int"	
+[8] integer_type          unsigned: T	align: 128	name: [9](bitsizetype)	min: [10](0)	max: [11](340282366920938463463374607431768211455)	size: [12](128)	
+[9] identifier_node       length: 11	string: "bitsizetype"	
+[10] integer_cst           value: 0	type: [8](bitsizetype)	
+[11] integer_cst           value: 340282366920938463463374607431768211455	type: [8](bitsizetype)	
+[12] integer_cst           value: 128	type: [8](bitsizetype)	
+<BEGIN FUNCTION outer>
+
+<2> FINISH_DECL	parm_decl	id: y	loc=04-nested.c:3:20
+[13] parm_decl             loc: 04-nested.c:3:20	is_register: F	is_used: F	name: [14](y)	scope: [15]	type: [2](int)	
+[14] identifier_node       length: 1	string: "y"	
+[15] function_decl         loc: 04-nested.c:1:5	is_extern: F	is_public: T	name: [16](outer)	type: [17]	args: [0]	result: [18]	
+[16] identifier_node       length: 5	string: "outer"	
+[17] function_type         returns: [2](int)	params: [19]	
+[18] result_decl           loc: 04-nested.c:1:1	is_extern: F	is_public: F	type: [2](int)	
+[19] tree_list             value: [2](int)	chain: [20]	
+[20] tree_list             value: [21](void)	
+[21] void_type             name: [22]	
+[22] type_decl             loc: (none)	is_public: F	name: [23](void)	type: [21](void)	
+[23] identifier_node       length: 4	string: "void"	
+<BEGIN FUNCTION nested>
+<END FUNCTION nested>
+
+<3> PRE_GENERICIZE	function_decl	id: outer	loc=04-nested.c:1:5
+[15] function_decl         loc: 04-nested.c:1:5	is_extern: F	is_public: T	name: [16](outer)	type: [17]	args: [0]	result: [18]	body: [24]	
+[24] bind_expr             loc: 04-nested.c:2:0	type: [21](void)	declarations: [25]	scope: [26]	
+[25] function_decl         loc: 04-nested.c:3:9	is_extern: F	is_public: F	name: [27](nested)	type: [17]	args: [13]	scope: [15]	result: [28]	body: [29]	
+[26] statement_list         [30]:(decl_expr) [31]:(return_expr)
+[27] identifier_node       length: 6	string: "nested"	
+[28] result_decl           loc: 04-nested.c:3:5	is_extern: F	is_public: F	type: [2](int)	scope: [25]	
+[29] bind_expr             loc: 04-nested.c:3:0	type: [21](void)	scope: [32]	
+[30] decl_expr             decl: [25]	
+[31] return_expr           loc: 04-nested.c:4:0	type: [21](void)	ret_expr: [33]	
+[32] return_expr           loc: 04-nested.c:3:0	type: [21](void)	ret_expr: [34]	
+[33] modify_expr           loc: 04-nested.c:4:0	type: [2](int)	A: [18]	B: [35]	
+[34] modify_expr           loc: 04-nested.c:3:0	type: [2](int)	A: [28]	B: [36]	
+[35] call_expr             loc: 04-nested.c:4:0	type: [2](int)	fn: [37]	 [38]:(integer_cst)
+[36] plus_expr             loc: 04-nested.c:3:0	type: [2](int)	A: [0]	B: [13]	
+[37] addr_expr             loc: 04-nested.c:4:0	type: [39]	operand: [25]	
+[38] integer_cst           value: 2	type: [2](int)	
+[39] pointer_type          align: 64	size: [40](64)	deref_type: [17]	
+[40] integer_cst           value: 64	type: [8](bitsizetype)	
+<END FUNCTION outer>
+
+<4> PLUGIN_FINISH

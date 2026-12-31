@@ -1,0 +1,39 @@
+
+<1> FINISH_TYPE	record_type	id: item	complete=0	loc=01-const.c:1:8
+[0] record_type           align: 8	loc: 01-const.c:1:8	name: [1](item)	
+[1] identifier_node       length: 4	string: "item"	
+
+<2> FINISH_TYPE	record_type	id: item	complete=0	loc=01-const.c:1:8
+[0] record_type           align: 8	loc: 01-const.c:1:8	name: [1](item)	
+
+<3> FINISH_DECL	var_decl	id: head	loc=01-const.c:2:20
+[2] var_decl              loc: 01-const.c:2:20	is_extern: F	is_public: T	is_used: F	name: [3](head)	type: [4]	
+[3] identifier_node       length: 4	string: "head"	
+[4] pointer_type          align: 64	size: [5](64)	deref_type: [6](item)	
+[5] integer_cst           value: 64	type: [7](bitsizetype)	
+[6] record_type           align: 8	loc: (none)	name: [1](item)	
+[7] integer_type          unsigned: T	align: 128	name: [8](bitsizetype)	min: [9](0)	max: [10](340282366920938463463374607431768211455)	size: [11](128)	
+[8] identifier_node       length: 11	string: "bitsizetype"	
+[9] integer_cst           value: 0	type: [7](bitsizetype)	
+[10] integer_cst           value: 340282366920938463463374607431768211455	type: [7](bitsizetype)	
+[11] integer_cst           value: 128	type: [7](bitsizetype)	
+
+<4> FINISH_DECL	field_decl	id: value	loc=01-const.c:3:19
+
+<5> FINISH_TYPE	record_type	id: item	complete=1	loc=01-const.c:3:8
+[0] record_type           align: 32	loc: 01-const.c:3:8	name: [1](item)	size: [12](32)	fields: [13]	
+[6] record_type           align: 32	loc: (none)	name: [1](item)	size: [12](32)	fields: [13]	
+[12] integer_cst           value: 32	type: [7](bitsizetype)	
+[13] field_decl            loc: 01-const.c:3:19	align: 32	name: [14](value)	type: [15](int)	scope: [0](item)	offset: [16](0)	offset_bits: [9](0)	size: [12](32)	
+[14] identifier_node       length: 5	string: "value"	
+[15] integer_type          unsigned: F	align: 32	name: [17]	min: [18](-2147483648)	max: [19](2147483647)	size: [12](32)	
+[16] integer_cst           value: 0	type: [20](sizetype)	
+[17] type_decl             loc: (none)	is_public: F	name: [21](int)	type: [15](int)	
+[18] integer_cst           value: -2147483648	type: [15](int)	
+[19] integer_cst           value: 2147483647	type: [15](int)	
+[20] integer_type          unsigned: T	align: 64	name: [22](sizetype)	min: [16](0)	max: [23](18446744073709551615)	size: [5](64)	
+[21] identifier_node       length: 3	string: "int"	
+[22] identifier_node       length: 8	string: "sizetype"	
+[23] integer_cst           value: 18446744073709551615	type: [20](sizetype)	
+
+<6> PLUGIN_FINISH
