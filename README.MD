@@ -281,6 +281,13 @@ if(ll_event->code == EVENT_FINISH_DECL && TREE_CODE(t) == FIELD_DECL)
 
 Which says plainly: if this is the FINISH_DECL callback and the tree node is a `FIELD_DECL`, we don't care.
 
+### TREE_USED / is_used
+
+This flag is set whenever an expression involving the variable is parsed. Therefore, you cannot rely on
+it to be accurate until the scope associated with it has finished parsing. `dump=all` or `dump=decl` will
+dump the nodes early, before this field is set, whereas with `dump=func` it will already be set for the
+function's local variables by the time GCC calls our `PLUGIN_PRE_GENERICIZE` handler.
+
 ### NESTED FUNCTIONS DON'T GET THEIR OWN PRE_GENERICIZE
 
 If you use GCC's nested functions, only the outer function gets a `PLUGIN_PRE_GENERICIZE` event. The nested

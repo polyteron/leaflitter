@@ -284,9 +284,12 @@ struct location * get_source_location(tree t) {
 	src->col  = 0;
 
 	if(EXPR_P(t)) {
-		src->file = EXPR_FILENAME(t);
-		src->line = EXPR_LINENO(t);
-		src->col  = 0;
+		expanded_location xloc = expand_location(EXPR_LOCATION(t));
+		if(xloc.file) {
+			src->file = xloc.file;
+			src->line = xloc.line;
+			src->col  = xloc.column;
+		}
 	}
 	else {
 		// Elaborated types need artificial declaration stubs
