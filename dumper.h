@@ -144,7 +144,7 @@ static inline void print_callback_trace(tree t, struct ll_event_entry *ll_event)
 
                 tree id_node = NULL_TREE;
 
-		if(TYPE_P(t)
+		if(TYPE_P(t))
                         id_node = TYPE_IDENTIFIER(t);
 		else if(DECL_P(t)) 
                         id_node = DECL_NAME(t);
