@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Polyteron 
+// Copyright (C) 2022-2026 Polyteron 
 
 #include "gcc-plugin.h"
 #include "plugin-version.h"
@@ -34,8 +34,8 @@ struct plugin_info	plugin_details = {
         "   Options: -fplugin-arg-leaflitter-<option>[=<value>]\n"
         "\n"
         "   dump=<all|none|decl,type,func>    Select callbacks which initiate tree dumps (default: all)\n"
-	"	 all			      Enable all tree dumps(default)\n"
-	"	 none			      Disable tree dumps\n"
+	"        all			      Enable all tree dumps(default)\n"
+	"        none			      Disable tree dumps\n"
         "        decl                         Declaration completion (PLUGIN_FINISH_DECL)\n"
         "        type                         Type completion (PLUGIN_FINISH_TYPE)\n"
         "        func                         Function definition (PLUGIN_PRE_GENERICIZE)\n"

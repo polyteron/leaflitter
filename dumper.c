@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 Polyteron 
+// Copyright (C) 2022-2026 Polyteron 
 
 #include <new>
 #include "gcc-plugin.h"
